@@ -75,6 +75,9 @@ All 31 tools, grouped by area:
 | `skip_objects` | Skip objects in a multi-object print |
 
 ### Files (LAN, FTPS)
+
+File transfers always go over the LAN, even for cloud printers: your machine must be on the printer's network. Cloud printers' LAN IP is read from their status and their access code from your account.
+
 | Tool | Description |
 |---|---|
 | `list_files` | List files on the printer's SD card |
@@ -206,7 +209,7 @@ Credentials are written to `~/.bambu-mcp/cloud.json` (mode `0600`). Your passwor
 
 ### Camera access (optional, LAN only)
 
-The camera needs each printer's **8-character LAN access code** (printer screen → *Settings → WLAN*). Store it once via the `set_camera_access` tool (or just ask your assistant to). The printer's LAN IP is auto-detected from its status, so you don't hardcode it. Then `get_camera_frame` returns a live snapshot.
+The camera needs each printer's **8-character LAN access code**. For cloud printers it comes from your account when you sync, so there's nothing to set up. For LAN printers it's the code you passed to `add_printer`; to override it, store the code from the printer screen (*Settings → WLAN*) with the `set_camera_access` tool. The printer's LAN IP is auto-detected from its status, so you don't hardcode it. Then `get_camera_frame` returns a live snapshot.
 
 ## Usage
 
