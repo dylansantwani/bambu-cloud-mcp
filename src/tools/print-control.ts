@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { FleetManager } from "../fleet-manager.js";
 import { downloadFile } from "../ftp-client.js";
+import { resolveLanTarget } from "../lan-target.js";
 import { execSync } from "child_process";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -251,11 +252,8 @@ export function registerPrintControlTools(
           file.toLowerCase().endsWith(".3mf") && (!plate || !ams_mapping);
         if (needs3mfDetection) {
           const remotePath = `${(path || "/").replace(/\/$/, "")}/${file}`;
-          const info = await detect3mfInfo(
-            conn.config.host,
-            conn.config.accessCode,
-            remotePath,
-          );
+          const lan = await resolveLanTarget(conn);
+          const info = await detect3mfInfo(lan.host, lan.accessCode, remotePath);
           if (info) {
             if (!plate) resolvedPlate = info.plate;
             if (!ams_mapping) {
@@ -337,11 +335,8 @@ export function registerPrintControlTools(
             (!job.plate || !job.ams_mapping);
           if (needs3mfDetection) {
             const remotePath = `${(job.path || "/").replace(/\/$/, "")}/${job.file}`;
-            const info = await detect3mfInfo(
-              conn.config.host,
-              conn.config.accessCode,
-              remotePath,
-            );
+            const lan = await resolveLanTarget(conn);
+            const info = await detect3mfInfo(lan.host, lan.accessCode, remotePath);
             if (info) {
               if (!job.plate) resolvedPlate = info.plate;
               if (!job.ams_mapping) {

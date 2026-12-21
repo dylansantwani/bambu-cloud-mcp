@@ -89,7 +89,7 @@ export async function syncCloudPrinters(
       id,
       name: `${d.name} (cloud)`,
       host: "us.mqtt.bambulab.com", // display only; real host resolved by region
-      accessCode: "",
+      accessCode: d.accessCode || "",
       serialNumber: d.dev_id,
       model: d.model,
       mode: "cloud",
