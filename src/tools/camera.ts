@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { FleetManager } from "../fleet-manager.js";
 import { captureFrame } from "../camera-client.js";
-import { getCamera, setCamera, decodeIp } from "../camera-store.js";
+import { setCamera } from "../camera-store.js";
+import { resolveLanTarget } from "../lan-target.js";
 
 export function registerCameraTools(
   server: McpServer,
@@ -29,39 +30,13 @@ export function registerCameraTools(
       const conn = fleet.resolvePrinters(printer)[0];
       const serial = conn.config.serialNumber;
 
-      // Resolve LAN IP: explicit arg → live status → stored override.
-      let host = ip;
-      if (!host) {
-        try {
-          const st = await conn.mqtt.requestStatus();
-          host = decodeIp(st.net?.info?.[0]?.ip) || undefined;
-        } catch {}
+      let target;
+      try {
+        target = await resolveLanTarget(conn, { ip, accessCode: access_code });
+      } catch (e: any) {
+        return { content: [{ type: "text" as const, text: e.message }] };
       }
-      if (!host) host = getCamera(serial)?.ip;
-      if (!host) {
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Could not determine ${conn.config.name}'s LAN IP. Pass ip=..., or ensure the printer is online.`,
-            },
-          ],
-        };
-      }
-
-      // Resolve access code: explicit arg → stored camera code → LAN config code.
-      const code =
-        access_code || getCamera(serial)?.accessCode || conn.config.accessCode;
-      if (!code) {
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `No LAN access code for ${conn.config.name}. Run set_camera_access with the 8-digit code from the printer's WLAN settings.`,
-            },
-          ],
-        };
-      }
+      const { host, accessCode: code } = target;
 
       try {
         const jpg = await captureFrame(host, code, { timeoutMs: 9000 });

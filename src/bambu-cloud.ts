@@ -58,6 +58,8 @@ export interface CloudDevice {
   online: boolean;
   model?: string;
   productName?: string;
+  /** LAN access code (FTPS / camera auth); the cloud returns it for printers you own. */
+  accessCode?: string;
 }
 
 /** Decode a JWT payload without verifying (we only need claims). */
@@ -287,5 +289,6 @@ export async function listDevices(
     online: !!d.online,
     model: d.dev_model_name || d.dev_product_name,
     productName: d.dev_product_name,
+    accessCode: d.dev_access_code || undefined,
   }));
 }

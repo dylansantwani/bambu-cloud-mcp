@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { FleetManager } from "../fleet-manager.js";
 import * as ftp from "../ftp-client.js";
+import { resolveLanTarget } from "../lan-target.js";
 import * as path from "path";
 
 export function registerFileTools(
@@ -29,9 +30,10 @@ export function registerFileTools(
 
       const results = await Promise.allSettled(
         printers.map(async (conn) => {
+          const lan = await resolveLanTarget(conn);
           const files = await ftp.listFiles(
-            conn.config.host,
-            conn.config.accessCode,
+            lan.host,
+            lan.accessCode,
             dir,
           );
 
@@ -114,9 +116,10 @@ export function registerFileTools(
       }
 
       return fleet.executeOnPrinters(printer, async (conn) => {
+        const lan = await resolveLanTarget(conn);
         await ftp.uploadFile(
-          conn.config.host,
-          conn.config.accessCode,
+          lan.host,
+          lan.accessCode,
           local_path,
           remote_path,
         );
@@ -151,9 +154,10 @@ export function registerFileTools(
       }
 
       return fleet.executeOnPrinters(printer, async (conn) => {
+        const lan = await resolveLanTarget(conn);
         await ftp.deleteFile(
-          conn.config.host,
-          conn.config.accessCode,
+          lan.host,
+          lan.accessCode,
           remote_path,
         );
         return `Deleted ${remote_path}.`;
@@ -202,9 +206,10 @@ export function registerFileTools(
 
       const conn = printers[0];
       try {
+        const lan = await resolveLanTarget(conn);
         await ftp.downloadFile(
-          conn.config.host,
-          conn.config.accessCode,
+          lan.host,
+          lan.accessCode,
           remote_path,
           local_path,
         );
