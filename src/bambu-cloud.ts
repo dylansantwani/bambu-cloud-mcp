@@ -22,10 +22,12 @@ function apiHost(region?: string): string {
 }
 
 // Headers mimicking the Bambu network agent — required or Cloudflare 403s.
+// The client name must match the agent: "OrcaSlicer" alongside the bambu_network_agent
+// User-Agent is itself blocked by Cloudflare on every endpoint.
 function baseHeaders(): Record<string, string> {
   return {
     "User-Agent": "bambu_network_agent/01.09.05.01",
-    "X-BBL-Client-Name": "OrcaSlicer",
+    "X-BBL-Client-Name": "BambuStudio",
     "X-BBL-Client-Type": "slicer",
     "X-BBL-Client-Version": "01.09.05.01",
     "X-BBL-Language": "en-US",
@@ -235,30 +237,51 @@ export async function getAccountUsername(
   accessToken: string,
   region?: string,
 ): Promise<string> {
-  const res = await fetch(
-    `${apiHost(region)}/v1/design-user-service/my/preference`,
-    {
-      method: "GET",
-      headers: { ...baseHeaders(), Authorization: `Bearer ${accessToken}` },
-    },
-  );
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`profile lookup HTTP ${res.status}: ${text.slice(0, 160)}`);
+  // The slicer's user-service profile (used by ha-bambulab) is tried first: the MakerWorld
+  // design-user-service endpoint sits behind a stricter Cloudflare rule and often 403s.
+  const paths = ["/v1/user-service/my/profile", "/v1/design-user-service/my/preference"];
+  const failures: string[] = [];
+  for (const path of paths) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        return `u_${await fetchProfileUid(accessToken, region, path)}`;
+      } catch (e: any) {
+        failures.push(`${path} (try ${attempt}): ${e.message}`);
+        if (!(e instanceof CloudflareBlockedError)) break;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    }
   }
-  let data: any = null;
+  throw new Error(`profile lookup failed. ${failures.join(" | ")}`);
+}
+
+class CloudflareBlockedError extends Error {}
+
+async function fetchProfileUid(
+  accessToken: string,
+  region: string | undefined,
+  path: string,
+): Promise<string> {
+  const res = await fetch(`${apiHost(region)}${path}`, {
+    method: "GET",
+    headers: { ...baseHeaders(), Authorization: `Bearer ${accessToken}` },
+  });
+  const text = await res.text();
+  if (res.status === 403 && text.trimStart().startsWith("<")) {
+    throw new CloudflareBlockedError("HTTP 403 (Cloudflare)");
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 160)}`);
+  let data: any;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("profile lookup returned non-JSON.");
+    throw new Error("returned non-JSON.");
   }
   const uid = data?.uid ?? data?.userId ?? data?.user_id ?? data?.uidStr;
   if (uid == null || uid === "") {
-    throw new Error(
-      `profile response had no uid (keys: ${Object.keys(data || {}).slice(0, 12).join(", ")})`,
-    );
+    throw new Error(`no uid (keys: ${Object.keys(data || {}).slice(0, 12).join(", ")})`);
   }
-  return `u_${uid}`;
+  return String(uid);
 }
 
 /** List printers bound to the account. */
